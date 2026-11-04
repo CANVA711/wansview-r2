@@ -1,5 +1,10 @@
 # Versions
 
+## 0.1.4
+- Shared persisted startup switch, duration in seconds and repeat interval in hours.
+- Bounded automatic video sessions and battery metadata refresh after each cycle.
+- Skip ongoing sessions and cancel automatic work on camera unload or shutdown.
+
 ## 0.1.3
 - Battery percentage from cached cloud metadata, polled every 30 minutes.
 - Camera measurement timestamp and safe battery diagnostics.

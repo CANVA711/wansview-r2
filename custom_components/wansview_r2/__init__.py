@@ -11,6 +11,25 @@ from .controller import Controller
 DOMAIN='wansview_r2'
 PLATFORMS=[Platform.CAMERA,Platform.BUTTON,Platform.SWITCH,Platform.SENSOR]
 
+async def async_setup(hass,config):
+    from homeassistant.helpers.discovery import async_load_platform
+    from homeassistant.helpers.start import async_at_started
+    from homeassistant.helpers.storage import Store
+    from .autorun import Autorun
+    store=Store(hass,1,DOMAIN+'_autorun')
+    autorun=Autorun(store)
+    await autorun.load()
+    hass.data[DOMAIN+'_autorun']=autorun
+    async def started(_hass):
+        autorun.start()
+    async_at_started(hass,started)
+    async def stopped(event):
+        await autorun.close()
+    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP,stopped)
+    for platform in ('switch','number'):
+        await async_load_platform(hass,platform,DOMAIN,{},config)
+    return True
+
 async def async_setup_entry(hass,entry):
     connector=aiohttp.TCPConnector(family=socket.AF_INET)
     session=aiohttp.ClientSession(connector=connector,
@@ -59,11 +78,13 @@ async def async_setup_entry(hass,entry):
         await session.close()
         hass.data[DOMAIN].pop(entry.entry_id,None)
         raise
+    hass.data[DOMAIN+'_autorun'].attach(entry.entry_id,manager)
     return True
 
 async def async_unload_entry(hass,entry):
     if not await hass.config_entries.async_unload_platforms(entry,PLATFORMS):
         return False
+    await hass.data[DOMAIN+'_autorun'].detach(entry.entry_id)
     manager,session=hass.data[DOMAIN].pop(entry.entry_id)
     await manager.close()
     await session.close()

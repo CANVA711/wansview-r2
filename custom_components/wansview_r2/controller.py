@@ -37,6 +37,7 @@ class Controller:
         self._operation=asyncio.Lock()
         self._capture_only=False
         self._closed=False
+        self._autorun_stop=None
 
     @property
     def active(self):
@@ -71,13 +72,17 @@ class Controller:
     def stream_url(self):
         return f'http://127.0.0.1:{self.port}/{self.token}/stream.ts'
 
-    async def start(self, capture_only=False):
+    async def start(self, capture_only=False, run_seconds=None):
         async with self._operation:
-            if self._closed: return
+            if self._closed: return False
             if self.active:
-                if capture_only: return
-                if not self._capture_only: return  # Do not renew the battery lease automatically.
+                if capture_only: return False
+                if not self._capture_only: return False  # Do not renew the battery lease automatically.
                 await self._stop()
+            if self.task and not self.task.done():
+                await self._stop()
+            self._run_seconds=run_seconds
+            self._video_started=False
             self.stop_event=asyncio.Event()
             self.ready=asyncio.Event()
             self._ring.clear()
@@ -85,10 +90,11 @@ class Controller:
             self.stats={'frames':0,'bytes':0,'attempts':0}
             self.error=None
             self.status='connecting'
-            self.deadline=time.monotonic()+(45 if capture_only else 60)
+            self.deadline=time.monotonic()+(60+run_seconds if run_seconds is not None else (45 if capture_only else 60))
             self._capture_only=capture_only
             self.task=self.create_task(self._run())
             self.notify()
+            return True
 
     async def stop(self):
         async with self._operation:
@@ -171,6 +177,9 @@ class Controller:
             if hostname: self.stats['cloud_hostname']=hostname
             self.status='error'
         finally:
+            if self._autorun_stop:
+                self._autorun_stop.cancel()
+                self._autorun_stop=None
             cleanup=self.create_task(self._finish_media())
             try: await asyncio.shield(cleanup)
             except asyncio.CancelledError:
@@ -182,6 +191,12 @@ class Controller:
 
     async def _frame(self, raw, codec, fps):
         if self.stop_event.is_set() or time.monotonic()>=self.deadline: return
+        if not getattr(self,'_video_started',False):
+            self._video_started=True
+            if getattr(self,'_run_seconds',None) is not None:
+                self.deadline=time.monotonic()+self._run_seconds
+                self._autorun_stop=asyncio.get_running_loop().call_later(
+                    self._run_seconds,self.stop_event.set)
         if self._thumbnail_task is None:
             self._thumbnail_task=self.create_task(self._make_thumbnail(raw,codec))
         if self._capture_only:

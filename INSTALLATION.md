@@ -147,3 +147,24 @@ indépendant. Le capteur utilise le nom Battery en anglais et Batterie en franç
 
 Vérification initiale : CAMSAM doit correspondre aux 100 % mesurés lors du
 diagnostic. Les autres valeurs observées étaient 48, 42 et 70 %.
+
+## Version 0.1.4 — rafraîchissement automatique
+
+Trois entités communes à toutes les caméras sont créées :
+- switch.wansviewr2_autostart_at_startup : Off par défaut.
+- number.wansviewr2_autorun_duration : 10 secondes par défaut, de 1 à 300.
+- number.wansviewr2_autorun_every : 0 heure par défaut (désactivé), de 0 à 168.
+
+Les réglages sont conservés après redémarrage. Rechercher wansviewr2_ dans
+Paramètres → Appareils et services → Entités. Aucun helper YAML à créer.
+La durée commence à la première image reçue, après la connexion au relais.
+Chaque cycle actualise l'image mémorisée puis relit la batterie depuis le cloud.
+La date de mesure cloud peut rester ancienne : aucun pourcentage n'est inventé.
+Les caméras déjà utilisées sont ignorées pour le cycle en cours.
+Le changement d'intervalle repart du moment de la modification ; 0 désactive
+les prochains cycles sans interrompre le cycle en cours. Play/Stop permet
+d'arrêter une session automatique. Le démarrage automatique s'applique
+au prochain démarrage de HA ou chargement de l'entrée caméra.
+
+Envoyer le contenu du ZIP à la racine du dépôt GitHub, puis HACS :
+Update information → Redownload. Redémarrer HA sans supprimer les caméras.

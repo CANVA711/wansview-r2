@@ -35,12 +35,17 @@ class BatteryMonitor:
         self.available=False
         self.last_error=None
         self.task=None
+        self._refresh_lock=asyncio.Lock()
 
     def start(self):
         if self.task is None:
             self.task=asyncio.create_task(self._loop())
 
     async def refresh(self):
+        async with self._refresh_lock:
+            await self._refresh()
+
+    async def _refresh(self):
         try:
             await self.client.login(self.email,self.password)
             gateway=self.config()['appGatewayUrl'].rstrip('/')

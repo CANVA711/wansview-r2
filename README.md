@@ -59,3 +59,40 @@ Upload this repository content to GitHub, keeping `custom_components` at the
 root. In HACS, update information and redownload (or install release v0.1.3),
 then restart Home Assistant. Keep existing configuration entries and entities.
 The icon is included under `custom_components/wansview_r2/brand/icon.png`.
+
+## Automatic refresh — 0.1.4
+
+Three global entities control **all cameras configured in this integration**:
+
+| Entity | Default | Function |
+| --- | --- | --- |
+| `switch.wansviewr2_autostart_at_startup` | Off | Start a bounded camera session when Home Assistant starts or a camera entry loads. |
+| `number.wansviewr2_autorun_duration` | 10 s | Receive video for 1–300 seconds, measured from the first video frame. |
+| `number.wansviewr2_autorun_every` | 0 h | Repeat every 0–168 hours; 0 disables repetition. Step: 0.25 h. |
+
+Settings are saved immediately and survive restarts. These are shared configuration
+entities, so search for `wansviewr2_` under Settings → Devices & services → Entities.
+Home Assistant may add a suffix if an entity ID is already in use.
+No YAML helpers are required.
+
+For example, enable autostart, choose 10 seconds and set the interval to 6 hours.
+All configured cameras connect at startup, receive video for 10 seconds and stop.
+The cycle repeats every 6 hours. Changing the interval resets the next cycle;
+changing the duration affects the next session. Enabling autostart takes effect
+on the next startup or camera entry load.
+
+The connection phase has an additional bounded allowance before the first frame.
+The cached still image is refreshed from the received video; video is not saved
+as a recording on disk. Battery metadata is read after each automatic session.
+Its measurement timestamp remains the timestamp supplied by Wansview Cloud;
+the cloud may return a cached battery value even after a camera wakes.
+
+An ongoing manual or automatic camera session is skipped, without extending it
+or stopping it. Disabling the interval prevents future cycles and lets the current
+session finish. Play/Stop can stop an automatic session early. Unloading a camera
+or shutting down Home Assistant stops its automatic session and closes its resources.
+A failed camera does not prevent the other cameras from refreshing.
+
+Update: upload the archive contents to the existing repository root, then use
+HACS → Update information → Redownload and restart Home Assistant.
+Keep existing camera entries. The three controls are created automatically.

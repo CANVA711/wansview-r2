@@ -172,4 +172,33 @@ class OfflineTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(network.closed)
         self.assertFalse(any(p[:2]==b'\xf1\xd0' for p,peer in network.sent))
 
+    async def test_automatic_duration_starts_at_first_frame(self):
+        class Cloud:
+            async def post(self,route,*args,**kwargs):
+                return {'infos':[{'info':{'base':{'accessKey':KEY}}}]}
+        device={'deviceId':DID,'deviceMode':'NAV','vendorCode':'GLY',
+            'context':{'config':{'appGatewayUrl':'https://test.ajcloud.net',
+                                 'appKeepAliveUrl':'https://test.ajcloud.net'}}}
+        manager=controller_module.Controller(Cloud(),device,'ffmpeg')
+        times=[]
+        async def fake_session(did,key,on_frame,stop,deadline,stats):
+            await asyncio.sleep(.15)
+            times.append(time.monotonic())
+            stats['frames']=1
+            await on_frame(self.raw,'h264',15)
+            await asyncio.wait_for(stop.wait(),2)
+            times.append(time.monotonic())
+        try:
+            with patch.object(controller_module,'run_session',fake_session):
+                self.assertTrue(await manager.start(run_seconds=1))
+                self.assertFalse(await manager.start())
+                await manager.task
+            self.assertGreaterEqual(times[1]-times[0],.95)
+            self.assertLess(times[1]-times[0],1.5)
+            self.assertTrue(manager.jpeg.startswith(b'\xff\xd8'))
+            self.assertEqual(manager.status,'idle')
+            self.assertIsNone(manager._autorun_stop)
+        finally:
+            await manager.close()
+
 if __name__=='__main__': unittest.main()
