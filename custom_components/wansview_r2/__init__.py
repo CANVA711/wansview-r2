@@ -53,7 +53,7 @@ async def async_setup_entry(hass,entry):
         from .battery import BatteryMonitor
         manager.battery=BatteryMonitor(Client(session),manager._config,manager.did,
             entry.data['email'],entry.data['password'],manager.notify)
-        manager.battery.start()
+        if manager.battery_model: manager.battery.start()
     except Exception as error:
         await session.close()
         if isinstance(error,RuntimeError) and str(error).startswith('AJCloud refuse'):

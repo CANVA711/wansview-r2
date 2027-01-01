@@ -1,5 +1,5 @@
 {
-  "title": "Wansview R2 (expérimental)",
+  "title": "Wansview Direct (expérimental)",
   "config": {
     "step": {
       "user": {
@@ -12,7 +12,7 @@
       },
       "camera": {
         "title": "Choisir une caméra",
-        "description": "Commencer par CAMSAM. Chaque caméra se configure séparément.",
+        "description": "Chaque caméra se configure séparément.",
         "data": {
           "camera": "Caméra"
         }
@@ -25,7 +25,7 @@
     },
     "abort": {
       "already_configured": "Cette caméra est déjà configurée.",
-      "no_camera": "Aucune caméra R2 compatible trouvée."
+      "no_camera": "Aucune caméra trouvée."
     }
   },
   "entity": {

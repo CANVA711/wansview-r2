@@ -7,6 +7,9 @@ import time
 from aiohttp import web
 from .session import run_session, RelayTimeout
 
+# Live lease: stops by itself to protect the 4G data plan.
+LIVE_SECONDS=180
+
 class Controller:
     def __init__(self, client, device, ffmpeg, task_factory=asyncio.create_task):
         self.client=client
@@ -38,6 +41,10 @@ class Controller:
         self._capture_only=False
         self._closed=False
         self._autorun_stop=None
+
+    @property
+    def battery_model(self):
+        return str(self.device.get('prodName','')).startswith('R2')
 
     @property
     def active(self):
@@ -90,7 +97,7 @@ class Controller:
             self.stats={'frames':0,'bytes':0,'attempts':0}
             self.error=None
             self.status='connecting'
-            self.deadline=time.monotonic()+(60+run_seconds if run_seconds is not None else (45 if capture_only else 60))
+            self.deadline=time.monotonic()+(60+run_seconds if run_seconds is not None else (45 if capture_only else LIVE_SECONDS))
             self._capture_only=capture_only
             self.task=self.create_task(self._run())
             self.notify()
@@ -150,15 +157,21 @@ class Controller:
             key=infos[0].get('info',{}).get('base',{}).get('accessKey')
             if not isinstance(key,str) or not 1<=len(key.encode())<=256:
                 raise RuntimeError('MissingCameraKey')
-            keepalive=config['appKeepAliveUrl'].rstrip('/')
-            if not keepalive.endswith('/api'): keepalive+='/api'
+            # Mains-powered models (Q5, Q6...) have no keep-alive server and need no wakeup.
+            keepalive=(config.get('appKeepAliveUrl') or '').rstrip('/')
+            if keepalive and not keepalive.endswith('/api'): keepalive+='/api'
             for attempt in range(2):
                 if self.stop_event.is_set() or time.monotonic()>=self.deadline: break
                 self.stats['attempts']=attempt+1
                 self.notify()
-                await self.client.post('/v1/wakeup',{'deviceId':self.did,'timeZone':'Europe/Paris',
-                    'deviceMode':self.device['deviceMode'],'vendorCode':self.device['vendorCode']},
-                    signed=True,base=keepalive,device_id=self.did)
+                if keepalive:
+                    try:
+                        await self.client.post('/v1/wakeup',{'deviceId':self.did,'timeZone':'Europe/Paris',
+                            'deviceMode':self.device.get('deviceMode'),'vendorCode':self.device.get('vendorCode')},
+                            signed=True,base=keepalive,device_id=self.did)
+                    except Exception as error:
+                        if self.battery_model: raise
+                        self.stats['wakeup_error']=type(error).__name__
                 try:
                     await run_session(self.did,key,self._frame,self.stop_event,self.deadline,self.stats)
                     break

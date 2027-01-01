@@ -22,7 +22,7 @@ class ConfigFlow(config_entries.ConfigFlow,domain=DOMAIN):
                     result=await client.post('/v3/device-list',{},signed=True)
                 aliases={d['deviceId']:d.get('aliasName','Caméra') for d in result.get('conDevices',[])}
                 self._cameras={d['deviceId']:aliases.get(d['deviceId'],d.get('prodName','Caméra'))
-                    for d in result.get('devGenerals',[]) if d.get('prodName') in ('R2','R2 Pro')}
+                    for d in result.get('devGenerals',[]) if d.get('deviceId')}
                 if not self._cameras:
                     return self.async_abort(reason='no_camera')
                 self._credentials={'email':user_input['email'].strip(),'password':user_input['password']}

@@ -110,13 +110,15 @@ async def run_session(device_id, key, on_frame, stop, deadline, stats, network_f
                     continue
                 channel=data[5]
                 sequence=int.from_bytes(data[6:8], 'big')
+                # Sequence numbers are 16-bit: unwrap them around the next expected one.
+                position=stream.next_sequence+((sequence-stream.next_sequence+32768)&65535)-32768
                 # Do not acknowledge unbuffered data beyond the reordering window.
-                if channel == 0 and sequence >= stream.next_sequence + 128:
+                if channel == 0 and position >= stream.next_sequence + 128:
                     continue
                 await network.send(ack_datagram(channel,sequence),peer)
                 if channel != 0:
                     continue
-                for command, payload in stream.feed(sequence,data[8:]):
+                for command, payload in stream.feed(position,data[8:]):
                     if command == 151 and len(payload)==4:
                         status=int.from_bytes(rc4(key.encode(),payload),'little',signed=True)
                         if status != 0: raise CameraAuthenticationError()
@@ -151,6 +153,7 @@ async def run_session(device_id, key, on_frame, stop, deadline, stats, network_f
                 target=(peer[0],port)
                 if port and target not in allocations and len(allocations)<4:
                     allocations[target]=data[4:8]
+                    stats['relays_ready']=len(allocations)
                     packet=relay_request(device_id,data[4:8],target)
                     requests[target]=packet
                     for server in SERVERS:
@@ -161,11 +164,13 @@ async def run_session(device_id, key, on_frame, stop, deadline, stats, network_f
                     target,nonce=offer
                     if target in allocations and nonce == allocations[target]:
                         targets[target]=nonce
+                        stats['relay_offers']=len(targets)
                         await network.send(b'\xf1\x00\0\0',target)
                         await network.send(relay_join(device_id,nonce,target),target)
             if peer in allocations and data[:4]==bytes.fromhex('f1840058') and len(data)==92:
                 if data[4:7]==b'ajy' and data[16:80].split(b'\0',1)[0]==device_id.encode():
                     selected=peer
+                    stats['camera_joined']=True
                     auth=auth_datagram(key,int(time.time()))
                     auth_at=time.monotonic()
                     await network.send(auth,peer)

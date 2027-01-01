@@ -2,6 +2,7 @@
 from datetime import datetime,timezone
 from homeassistant.components.camera import Camera,CameraEntityFeature
 from . import DOMAIN
+from .controller import LIVE_SECONDS
 from .entity import DeviceMixin
 
 async def async_setup_entry(hass,entry,async_add_entities):
@@ -47,4 +48,7 @@ class R2Camera(DeviceMixin,Camera):
             'connection_attempts':c.stats.get('attempts',0),'frames_received':c.stats.get('frames',0),
             'received_bytes':c.stats.get('bytes',0), 'codec':c.stats.get('codec'),
             'image_time':datetime.fromtimestamp(c.last_image,timezone.utc).isoformat() if c.last_image else None,
-            'cloud_hostname':c.stats.get('cloud_hostname'), 'maximum_live_seconds':60}
+            'cloud_hostname':c.stats.get('cloud_hostname'), 'maximum_live_seconds':LIVE_SECONDS,
+            'relays_ready':c.stats.get('relays_ready',0),'relay_offers':c.stats.get('relay_offers',0),
+            'camera_joined':c.stats.get('camera_joined',False),'authenticated':c.stats.get('authenticated',False),
+            'wakeup_error':c.stats.get('wakeup_error')}

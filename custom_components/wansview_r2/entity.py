@@ -9,7 +9,7 @@ class DeviceMixin:
         self.controller=controller
         self._attr_unique_id=controller.did+'_'+suffix
         self._attr_device_info={'identifiers':{(DOMAIN,controller.did)},
-            'manufacturer':'Wansview / Galayou','model':'R2 Pro', 'name':controller.alias}
+            'manufacturer':'Wansview / Galayou','model':controller.device.get('prodName') or 'Wansview', 'name':controller.alias}
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()

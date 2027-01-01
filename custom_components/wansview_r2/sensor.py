@@ -6,7 +6,8 @@ from .entity import DeviceMixin
 
 async def async_setup_entry(hass,entry,async_add_entities):
     controller,_=hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([R2BatterySensor(controller)])
+    if controller.battery_model:
+        async_add_entities([R2BatterySensor(controller)])
 
 class R2BatterySensor(DeviceMixin,SensorEntity):
     _attr_translation_key='battery'
