@@ -1,4 +1,5 @@
-"""Camera: explicit live lease and cached stills, no polling wakeups."""
+"""Camera: live starts when opened, stops when closed, cached stills, no polling wakeups."""
+import asyncio
 from datetime import datetime,timezone
 from homeassistant.components.camera import Camera,CameraEntityFeature
 from . import DOMAIN
@@ -17,6 +18,34 @@ class R2Camera(DeviceMixin,Camera):
     def __init__(self,controller):
         super().__init__()
         self.setup_device(controller,'camera')
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        self.async_on_remove(self.controller.listen(self._drop_finished_stream))
+
+    def _drop_finished_stream(self):
+        # The lease is over: stop Home Assistant's reader so the next opening starts afresh.
+        if self.controller.status in ('idle','error') and self.stream:
+            stream,self.stream=self.stream,None
+            self.hass.async_create_task(stream.stop())
+
+    @property
+    def available(self):
+        # A finished live must not grey out the camera.
+        return True
+
+    async def async_create_stream(self):
+        # Called when someone opens the camera: connect to it if needed.
+        c=self.controller
+        if not c.active or c._capture_only:
+            await c.start()
+        try:
+            await asyncio.wait_for(c.ready.wait(),30)
+        except asyncio.TimeoutError:
+            return None
+        if not c.active or c.status!='streaming':
+            return None
+        return await super().async_create_stream()
 
     @property
     def is_on(self):

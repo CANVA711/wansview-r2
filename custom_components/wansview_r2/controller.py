@@ -9,6 +9,8 @@ from .session import run_session, RelayTimeout
 
 # Live lease: stops by itself to protect the 4G data plan.
 LIVE_SECONDS=180
+# Stop this long after the last viewer has left.
+UNWATCHED_SECONDS=5
 
 class Controller:
     def __init__(self, client, device, ffmpeg, task_factory=asyncio.create_task):
@@ -300,7 +302,14 @@ class Controller:
             pass
         finally:
             self._viewers.discard(queue)
+            if self.active and not self._viewers and not self._closed:
+                self._unwatched=self.create_task(self._stop_unwatched(self.task))
         return response
+
+    async def _stop_unwatched(self,task):
+        await asyncio.sleep(UNWATCHED_SECONDS)
+        if self.task is task and self.active and not self._viewers:
+            await self.stop()
 
     async def close(self):
         self._closed=True
